@@ -72,14 +72,33 @@ const formatTime = (timeInSeconds) => {
 }
 
 function App() {
+  // Active section state
+  const [activeSection, setActiveSection] = useState('timer')
+
   // Timer state
   const [time, setTime] = useState(0)
   const [isRunning, setIsRunning] = useState(false)
   const [startTime, setStartTime] = useState(null)
+  const [hasCompletedSolve, setHasCompletedSolve] = useState(false)
   const animationFrameRef = useRef(null)
+
+  // Inspection state
+  const [isInspecting, setIsInspecting] = useState(false)
+  const [inspectionTime, setInspectionTime] = useState(15)
+  const [inspectionDuration, setInspectionDuration] = useState(() => {
+    // Load inspection duration from localStorage, default 15
+    try {
+      const stored = localStorage.getItem('cubetimer-inspection')
+      return stored ? parseInt(stored, 10) : 15
+    } catch (error) {
+      return 15
+    }
+  })
+  const inspectionIntervalRef = useRef(null)
 
   // Scramble state
   const [currentScramble, setCurrentScramble] = useState(generateScramble())
+  const [nextScramble, setNextScramble] = useState(generateScramble())
 
   // Solves state
   const [solves, setSolves] = useState(() => {
@@ -118,6 +137,38 @@ function App() {
   }, [isRunning, startTime])
 
   /**
+   * Inspection countdown logic
+   */
+  useEffect(() => {
+    if (isInspecting) {
+      inspectionIntervalRef.current = setInterval(() => {
+        setInspectionTime((prev) => {
+          if (prev <= 1) {
+            // Inspection ended, start timer
+            setIsInspecting(false)
+            setCurrentScramble(nextScramble)
+            setNextScramble(generateScramble())
+            setStartTime(performance.now())
+            setIsRunning(true)
+            setTime(0)
+            return inspectionDuration
+          }
+          return prev - 1
+        })
+      }, 1000)
+
+      return () => {
+        if (inspectionIntervalRef.current) {
+          clearInterval(inspectionIntervalRef.current)
+        }
+      }
+    } else {
+      // Reset inspection time when not inspecting
+      setInspectionTime(inspectionDuration)
+    }
+  }, [isInspecting, inspectionDuration, nextScramble])
+
+  /**
    * Handle spacebar keydown for start/stop
    * Prevents default behavior to avoid scrolling
    */
@@ -126,20 +177,45 @@ function App() {
     if (e.code === 'Space' && e.target === document.body) {
       e.preventDefault()
 
-      if (!isRunning) {
-        // Start timer
-        setStartTime(performance.now())
-        setIsRunning(true)
-        setTime(0)
-      } else {
-        // Stop timer
+      if (isRunning) {
+        // Stop timer - keep time displayed
         setIsRunning(false)
         if (animationFrameRef.current) {
           cancelAnimationFrame(animationFrameRef.current)
         }
+      } else if (isInspecting) {
+        // Stop inspection and start timer immediately
+        setIsInspecting(false)
+        if (inspectionIntervalRef.current) {
+          clearInterval(inspectionIntervalRef.current)
+        }
+        setCurrentScramble(nextScramble)
+        setNextScramble(generateScramble())
+        setStartTime(performance.now())
+        setIsRunning(true)
+        setTime(0)
+      } else if (hasCompletedSolve) {
+        // Reset timer after completed solve
+        setTime(0)
+        setHasCompletedSolve(false)
+        setCurrentScramble(nextScramble)
+        setNextScramble(generateScramble())
+      } else {
+        // Start inspection or timer directly if inspection is disabled
+        if (inspectionDuration > 0) {
+          setIsInspecting(true)
+          setInspectionTime(inspectionDuration)
+        } else {
+          // Skip inspection, start timer directly
+          setCurrentScramble(nextScramble)
+          setNextScramble(generateScramble())
+          setStartTime(performance.now())
+          setIsRunning(true)
+          setTime(0)
+        }
       }
     }
-  }, [isRunning])
+  }, [isRunning, isInspecting, hasCompletedSolve, nextScramble, inspectionDuration])
 
   /**
    * Set up spacebar listener
@@ -173,10 +249,11 @@ function App() {
         console.error('Error saving solve to localStorage:', error)
       }
 
-      // Reset timer and generate new scramble
-      setTime(0)
-      setStartTime(null)
-      setCurrentScramble(generateScramble())
+      // Generate next scramble for the next solve (but keep current time displayed)
+      setNextScramble(generateScramble())
+      // Mark that we've completed a solve - next space press will reset instead of start
+      setHasCompletedSolve(true)
+      setStartTime(null) // Clear startTime to mark that solve is complete
     }
     // Only run when timer stops, not on every time update
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -202,81 +279,237 @@ function App() {
 
   // Determine timer state class for styling
   const getTimerClass = () => {
+    if (isInspecting) return 'inspecting'
     if (time === 0 && !isRunning) return 'ready'
     if (isRunning) return 'running'
     return 'stopped'
   }
 
+  // Handle inspection duration change
+  const handleInspectionDurationChange = (newDuration) => {
+    const duration = Math.max(0, Math.min(60, parseInt(newDuration, 10) || 0))
+    setInspectionDuration(duration)
+    try {
+      localStorage.setItem('cubetimer-inspection', duration.toString())
+    } catch (error) {
+      console.error('Error saving inspection duration:', error)
+    }
+  }
+
+  // Navigation items
+  const navItems = [
+    { id: 'timer', label: 'Timer' },
+    { id: 'solves', label: 'Solves' },
+    { id: 'analysis', label: 'Analysis' },
+    { id: 'settings', label: 'Settings' },
+  ]
+
   return (
     <div className="app">
-      <div className="header">
-        <h1>CubeTimer</h1>
-      </div>
-
-      <div className="scramble">
-        <div className="scramble-label">Scramble</div>
-        <div>{currentScramble}</div>
-      </div>
-
-      <div className="timer-container">
-        <div className={`timer ${getTimerClass()}`}>{formatTime(time)}</div>
-        <div className="instruction">
-          {isRunning
-            ? 'Press SPACEBAR to stop'
-            : time > 0
-            ? 'Ready for next solve'
-            : 'Press SPACEBAR to start'}
+      <aside className="sidebar">
+        <div className="sidebar-header">
+          <h1>CubeTimer</h1>
         </div>
-      </div>
+        <nav className="sidebar-nav">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              className={`nav-item ${activeSection === item.id ? 'active' : ''}`}
+              onClick={() => setActiveSection(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </aside>
 
-      <div className="stats-container">
-        <div className="stat-card">
-          <div className="stat-label">Best</div>
-          <div className="stat-value best">
-            {stats.best !== null ? formatTime(stats.best) : '--'}
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Worst</div>
-          <div className="stat-value worst">
-            {stats.worst !== null ? formatTime(stats.worst) : '--'}
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Average</div>
-          <div className="stat-value">
-            {stats.average !== null ? formatTime(stats.average) : '--'}
-          </div>
-        </div>
-      </div>
+      <main className={`main-content ${activeSection === 'timer' ? 'timer-active' : ''}`}>
+        {activeSection === 'timer' && (
+          <div className="timer-section">
+            <div className="scramble">
+              <div className="scramble-label">Scramble</div>
+              <div>{currentScramble}</div>
+            </div>
 
-      <div className="solves-container">
-        <div className="solves-header">
-          <h2 className="solves-title">Solves ({solves.length})</h2>
-          <button
-            className="clear-button"
-            onClick={handleClearSolves}
-            disabled={solves.length === 0}
-          >
-            Clear All
-          </button>
-        </div>
-
-        {solves.length === 0 ? (
-          <div className="solves-list">
-            <div className="no-solves">No solves yet. Start timing!</div>
-          </div>
-        ) : (
-          <div className="solves-list">
-            {solves.map((solve, index) => (
-              <div key={solve.timestamp} className="solve-item">
-                <div className="solve-index">#{solves.length - index}</div>
-                <div className="solve-time">{formatTime(solve.time)}</div>
+            <div className="timer-container">
+              <div className={`timer ${getTimerClass()}`}>
+                {isInspecting ? inspectionTime : formatTime(time)}
               </div>
-            ))}
+              <div className="instruction">
+                {isInspecting
+                  ? `Inspection: ${inspectionTime}s - Press SPACEBAR to start early`
+                  : isRunning
+                  ? 'Press SPACEBAR to stop'
+                  : hasCompletedSolve
+                  ? 'Press SPACEBAR to reset'
+                  : time > 0
+                  ? 'Ready for next solve'
+                  : 'Press SPACEBAR to start inspection'}
+              </div>
+            </div>
+
+            <div className="timer-bottom-section">
+              <div className="stats-section">
+                <h3 className="section-title">Statistics</h3>
+                <div className="stats-container">
+                  <div className="stat-card">
+                    <div className="stat-label">Best</div>
+                    <div className="stat-value best">
+                      {stats.best !== null ? formatTime(stats.best) : '--'}
+                    </div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-label">Average</div>
+                    <div className="stat-value">
+                      {stats.average !== null ? formatTime(stats.average) : '--'}
+                    </div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-label">Worst</div>
+                    <div className="stat-value worst">
+                      {stats.worst !== null ? formatTime(stats.worst) : '--'}
+                    </div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-label">Total</div>
+                    <div className="stat-value">{solves.length}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="recent-solves-section">
+                <h3 className="section-title">Recent Solves</h3>
+                {solves.length === 0 ? (
+                  <div className="recent-solves-empty">
+                    No solves yet. Start timing!
+                  </div>
+                ) : (
+                  <div className="recent-solves-list">
+                    {solves.slice(0, 6).map((solve, index) => (
+                      <div key={solve.timestamp} className="recent-solve-item">
+                        <span className="recent-solve-index">#{index + 1}</span>
+                        <span className={`recent-solve-time ${index === 0 ? 'latest' : ''}`}>
+                          {formatTime(solve.time)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
-      </div>
+
+        {activeSection === 'solves' && (
+          <div className="solves-section">
+            <div className="solves-header">
+              <h2 className="solves-title">Solves ({solves.length})</h2>
+              <button
+                className="clear-button"
+                onClick={handleClearSolves}
+                disabled={solves.length === 0}
+              >
+                Clear All
+              </button>
+            </div>
+
+            {solves.length === 0 ? (
+              <div className="solves-list">
+                <div className="no-solves">No solves yet. Start timing!</div>
+              </div>
+            ) : (
+              <div className="solves-list">
+                {solves.map((solve, index) => (
+                  <div key={solve.timestamp} className="solve-item">
+                    <div className="solve-index">#{solves.length - index}</div>
+                    <div className="solve-time">{formatTime(solve.time)}</div>
+                    <div className="solve-scramble">{solve.scramble}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeSection === 'analysis' && (
+          <div className="analysis-section">
+            <h2>Analysis</h2>
+            <div className="section-content">
+              <div className="stats-container">
+                <div className="stat-card">
+                  <div className="stat-label">Best</div>
+                  <div className="stat-value best">
+                    {stats.best !== null ? formatTime(stats.best) : '--'}
+                  </div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Worst</div>
+                  <div className="stat-value worst">
+                    {stats.worst !== null ? formatTime(stats.worst) : '--'}
+                  </div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Average</div>
+                  <div className="stat-value">
+                    {stats.average !== null ? formatTime(stats.average) : '--'}
+                  </div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Total Solves</div>
+                  <div className="stat-value">{solves.length}</div>
+                </div>
+              </div>
+              {solves.length === 0 && (
+                <div className="no-data">
+                  No solves yet. Complete some solves to see analysis.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeSection === 'settings' && (
+          <div className="settings-section">
+            <h2>Settings</h2>
+            <div className="section-content">
+              <div className="settings-group">
+                <h3>Data Management</h3>
+                <button
+                  className="clear-button"
+                  onClick={handleClearSolves}
+                  disabled={solves.length === 0}
+                >
+                  Clear All Solves
+                </button>
+              </div>
+              <div className="settings-group">
+                <h3>Timer Settings</h3>
+                <div className="setting-item">
+                  <label htmlFor="inspection-duration">
+                    Inspection Time (seconds): {inspectionDuration}
+                  </label>
+                  <input
+                    id="inspection-duration"
+                    type="range"
+                    min="0"
+                    max="60"
+                    value={inspectionDuration}
+                    onChange={(e) => handleInspectionDurationChange(e.target.value)}
+                  />
+                  <div className="setting-description">
+                    Set to 0 to disable inspection time
+                  </div>
+                </div>
+              </div>
+              <div className="settings-group">
+                <h3>About</h3>
+                <p>CubeTimer v1.0</p>
+                <p>A basic speedcubing timer web app.</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
     </div>
   )
 }
