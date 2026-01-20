@@ -85,6 +85,7 @@ function App() {
   // Inspection state
   const [isInspecting, setIsInspecting] = useState(false)
   const [inspectionTime, setInspectionTime] = useState(15)
+  const [inspectionTimeUsed, setInspectionTimeUsed] = useState(0) // Track actual inspection time used
   const [inspectionDuration, setInspectionDuration] = useState(() => {
     // Load inspection duration from localStorage, default 15
     try {
@@ -95,6 +96,9 @@ function App() {
     }
   })
   const inspectionIntervalRef = useRef(null)
+  
+  // Modal state
+  const [selectedSolve, setSelectedSolve] = useState(null)
 
   // Scramble state
   const [currentScramble, setCurrentScramble] = useState(generateScramble())
@@ -145,6 +149,8 @@ function App() {
         setInspectionTime((prev) => {
           if (prev <= 1) {
             // Inspection ended, start timer
+            const inspectionUsed = inspectionDuration
+            setInspectionTimeUsed(inspectionUsed)
             setIsInspecting(false)
             setCurrentScramble(nextScramble)
             setNextScramble(generateScramble())
@@ -185,6 +191,8 @@ function App() {
         }
       } else if (isInspecting) {
         // Stop inspection and start timer immediately
+        const inspectionUsed = inspectionDuration - inspectionTime
+        setInspectionTimeUsed(inspectionUsed)
         setIsInspecting(false)
         if (inspectionIntervalRef.current) {
           clearInterval(inspectionIntervalRef.current)
@@ -205,8 +213,10 @@ function App() {
         if (inspectionDuration > 0) {
           setIsInspecting(true)
           setInspectionTime(inspectionDuration)
+          setInspectionTimeUsed(0) // Reset inspection time used
         } else {
           // Skip inspection, start timer directly
+          setInspectionTimeUsed(0)
           setCurrentScramble(nextScramble)
           setNextScramble(generateScramble())
           setStartTime(performance.now())
@@ -236,6 +246,7 @@ function App() {
       const solve = {
         time: time,
         scramble: currentScramble,
+        inspectionTime: inspectionTimeUsed,
         timestamp: Date.now(),
       }
 
@@ -254,6 +265,7 @@ function App() {
       // Mark that we've completed a solve - next space press will reset instead of start
       setHasCompletedSolve(true)
       setStartTime(null) // Clear startTime to mark that solve is complete
+      setInspectionTimeUsed(0) // Reset inspection time for next solve
     }
     // Only run when timer stops, not on every time update
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -414,20 +426,59 @@ function App() {
             </div>
 
             {solves.length === 0 ? (
-              <div className="solves-list">
+              <div className="solves-grid-empty">
                 <div className="no-solves">No solves yet. Start timing!</div>
               </div>
             ) : (
-              <div className="solves-list">
+              <div className="solves-grid">
                 {solves.map((solve, index) => (
-                  <div key={solve.timestamp} className="solve-item">
-                    <div className="solve-index">#{solves.length - index}</div>
-                    <div className="solve-time">{formatTime(solve.time)}</div>
-                    <div className="solve-scramble">{solve.scramble}</div>
+                  <div
+                    key={solve.timestamp}
+                    className="solve-card"
+                    onClick={() => setSelectedSolve(solve)}
+                  >
+                    <div className="solve-card-index">#{solves.length - index}</div>
+                    <div className="solve-card-time">{formatTime(solve.time)}</div>
                   </div>
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Solve Detail Modal */}
+        {selectedSolve && (
+          <div className="modal-overlay" onClick={() => setSelectedSolve(null)}>
+            <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+              <button className="modal-close" onClick={() => setSelectedSolve(null)}>
+                ×
+              </button>
+              <h2 className="modal-title">Solve Details</h2>
+              <div className="modal-details">
+                <div className="modal-detail-item">
+                  <span className="modal-label">Time:</span>
+                  <span className="modal-value">{formatTime(selectedSolve.time)}</span>
+                </div>
+                <div className="modal-detail-item">
+                  <span className="modal-label">Scramble:</span>
+                  <span className="modal-value scramble-text">{selectedSolve.scramble}</span>
+                </div>
+                <div className="modal-detail-item">
+                  <span className="modal-label">Inspection Time:</span>
+                  <span className="modal-value">
+                    {selectedSolve.inspectionTime !== undefined
+                      ? `${selectedSolve.inspectionTime}s`
+                      : 'N/A'}
+                  </span>
+                </div>
+                <div className="modal-detail-item">
+                  <span className="modal-label">Date:</span>
+                  <span className="modal-value">
+                    {new Date(selectedSolve.timestamp).toLocaleString()}
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 

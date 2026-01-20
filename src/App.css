@@ -405,66 +405,160 @@
   opacity: 0.5;
 }
 
-.solves-list {
-  background-color: #2a2a2a;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.solve-item {
-  padding: 15px 20px;
-  border-bottom: 1px solid #3a3a3a;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  transition: background-color 0.2s;
+.solves-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 15px;
+  padding: 20px 0;
 }
 
-.solve-scramble {
-  color: #808080;
-  font-size: 0.85rem;
-  flex: 1;
-  text-align: right;
-  font-family: monospace;
-  max-width: 300px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.solve-item:last-child {
-  border-bottom: none;
-}
-
-.solve-item:hover {
-  background-color: #333333;
-}
-
-.solve-index {
-  color: #808080;
-  font-size: 0.9rem;
-  min-width: 60px;
-}
-
-.solve-time {
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: #ffffff;
-  font-variant-numeric: tabular-nums;
-  flex: 1;
+.solves-grid-empty {
+  padding: 40px;
   text-align: center;
 }
 
-.solve-item:first-child .solve-time {
+.solve-card {
+  aspect-ratio: 1;
+  background-color: #2a2a2a;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 2px solid transparent;
+  padding: 15px;
+}
+
+.solve-card:hover {
+  background-color: #333333;
+  border-color: #60a5fa;
+  transform: translateY(-2px);
+}
+
+.solve-card:active {
+  transform: translateY(0);
+}
+
+.solve-card-index {
+  color: #808080;
+  font-size: 0.8rem;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.solve-card-time {
+  color: #ffffff;
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.solve-card:first-child {
+  border-color: #4ade80;
+}
+
+.solve-card:first-child .solve-card-time {
   color: #4ade80;
-  font-size: 1.4rem;
 }
 
 .no-solves {
   padding: 40px;
   text-align: center;
   color: #808080;
+}
+
+/* Modal Styles */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.75);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modal-content {
+  background-color: #2a2a2a;
+  border-radius: 12px;
+  padding: 30px;
+  max-width: 500px;
+  width: 100%;
+  position: relative;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+.modal-close {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  background: none;
+  border: none;
+  color: #b0b0b0;
+  font-size: 2rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.modal-close:hover {
+  background-color: #3a3a3a;
+  color: #ffffff;
+}
+
+.modal-title {
+  color: #ffffff;
+  font-size: 1.8rem;
+  margin: 0 0 25px 0;
+  padding-right: 40px;
+}
+
+.modal-details {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.modal-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modal-label {
+  color: #808080;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.modal-value {
+  color: #ffffff;
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.modal-value.scramble-text {
+  font-family: monospace;
+  background-color: #1a1a1a;
+  padding: 12px;
+  border-radius: 6px;
+  word-break: break-word;
+  line-height: 1.6;
 }
 
 .analysis-section h2,
@@ -552,15 +646,23 @@
     width: 100%;
   }
 
-  .solve-item {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+  .solves-grid {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 12px;
   }
 
-  .solve-scramble {
-    text-align: left;
-    max-width: 100%;
+  .solve-card-time {
+    font-size: 1.1rem;
+  }
+
+  .modal-content {
+    padding: 20px;
+    margin: 10px;
+  }
+
+  .modal-title {
+    font-size: 1.5rem;
+    margin-bottom: 20px;
   }
 
   .timer-bottom-section {
