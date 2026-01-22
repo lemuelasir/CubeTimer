@@ -1,5 +1,28 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
+import 'scramble-display'
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts'
 import './App.css'
+
+const CubeFace = ({ scramble }) => {
+  return (
+    <div className="cube-face-container">
+      <scramble-display
+        scramble={scramble}
+        visualization="2D"
+        event="333"
+        className="cube-face-display"
+      />
+    </div>
+  )
+}
 
 // Scramble generator helper functions
 const FACES = ['R', 'L', 'U', 'D', 'F', 'B']
@@ -339,8 +362,13 @@ function App() {
         {activeSection === 'timer' && (
           <div className="timer-section">
             <div className="scramble">
-              <div className="scramble-label">Scramble</div>
-              <div>{currentScramble}</div>
+              <div className="scramble-info">
+                <div className="scramble-label">Scramble</div>
+                <div className="scramble-text">{currentScramble}</div>
+              </div>
+              <div className="scramble-visual">
+                <CubeFace scramble={currentScramble} />
+              </div>
             </div>
 
             <div className="timer-container">
@@ -437,8 +465,18 @@ function App() {
                     className="solve-card"
                     onClick={() => setSelectedSolve(solve)}
                   >
-                    <div className="solve-card-index">#{solves.length - index}</div>
-                    <div className="solve-card-time">{formatTime(solve.time)}</div>
+                    <div className="solve-card-visual">
+                      <CubeFace scramble={solve.scramble} />
+                    </div>
+                    <div className="solve-card-info">
+                      <div className="solve-card-time">{formatTime(solve.time)}</div>
+                      <div className="solve-card-date">
+                        {new Date(solve.timestamp).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -486,6 +524,45 @@ function App() {
           <div className="analysis-section">
             <h2>Analysis</h2>
             <div className="section-content">
+              <div className="chart-container">
+                <h3 className="section-title">Improvement Graph</h3>
+                <div style={{ width: '100%', height: 300 }}>
+                  <ResponsiveContainer>
+                    <LineChart
+                      data={
+                        solves.length > 0
+                          ? [...solves]
+                              .reverse()
+                              .map((s, i) => ({ name: i + 1, time: s.time }))
+                          : []
+                      }
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#3a3a3a" />
+                      <XAxis dataKey="name" stroke="#808080" />
+                      <YAxis stroke="#808080" />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#2a2a2a',
+                          border: '1px solid #3a3a3a',
+                          color: '#fff',
+                        }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="time"
+                        stroke="#60a5fa"
+                        strokeWidth={2}
+                        dot={{ fill: '#60a5fa' }}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+                {solves.length === 0 && (
+                  <div className="no-data-graph">
+                    Complete solves to see your progress
+                  </div>
+                )}
+              </div>
               <div className="stats-container">
                 <div className="stat-card">
                   <div className="stat-label">Best</div>
